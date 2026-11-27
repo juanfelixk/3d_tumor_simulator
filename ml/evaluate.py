@@ -28,7 +28,7 @@ def main():
     ap.add_argument("--batch", type=int, default=4)
     args = ap.parse_args()
     ck = Path(args.ckpt)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
 
     split = json.loads((ck / "split.json").read_text())
     log = json.loads((ck / "train_log.json").read_text())
