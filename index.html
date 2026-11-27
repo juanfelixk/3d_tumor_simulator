@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D Tumor Growth Simulator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
+  </head>
+  <body>
+    <main class="studio">
+      <section class="specimen" aria-label="Interactive 3D tumor simulation">
+        <canvas id="scene" class="scene-canvas" aria-label="Rotatable 3D view of oxygen field, tumor cells and blood vessels"></canvas>
+
+        <div class="scene-header">
+            <div class="brandline">
+                <span class="brandmark">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+                </span>
+                <span>Tumor Growth Simulator<div class="brand-caption">3D VOXEL OXYGEN MODEL</div></span>
+            </div>
+            <div class="chip-stack">
+                <span class="snapshot-chip" id="status-chip" data-kind="busy">STARTING</span>
+                <span class="snapshot-chip" id="boundary-chip" data-kind="ok">BOUNDARY CLEAR</span>
+            </div>
+        </div>
+
+        <div class="view-label"><strong>SPATIAL OVERVIEW</strong> · 3D voxel domain</div>
+
+        <div class="oxygen-key" id="oxygen-key" aria-label="Oxygen partial pressure legend: high at top, low at bottom">
+          <span class="oxygen-key-title">pO₂ mmHg</span>
+          <span class="oxygen-range" id="legend-max">40</span>
+          <span class="oxygen-ramp"></span>
+          <span class="oxygen-range">0</span>
+        </div>
+
+        <div class="hud" aria-label="Simulation readout">
+            <div class="hud-warning" id="boundary-warning" role="alert" hidden>
+                <span class="state-dot" style="background:var(--tone-vessel)"></span>
+                <span>Warning: tumor has reached the boundary</span>
+            </div>
+            <div class="hud-cell"><span class="hud-label">Simulated time</span><span class="hud-value"><span id="hud-time">0.0</span><span class="hud-unit">h</span></span></div>
+            <div class="hud-cell"><span class="hud-label">Tumor cells</span><span class="hud-value" id="hud-total">0</span></div>
+            <div class="hud-divider"></div>
+            <div class="hud-cell"><span class="hud-label">Cell state</span>
+                <span class="state-count"><span class="state-dot" style="background:var(--tone-proliferating)"></span><span id="hud-prolif">0</span>&nbsp;Proliferating</span>
+                <span class="state-count"><span class="state-dot" style="background:var(--tone-quiescent)"></span><span id="hud-quiesc">0</span>&nbsp;Quiescent</span>
+                <span class="state-count"><span class="state-dot" style="background:var(--tone-necrotic)"></span><span id="hud-necro">0</span>&nbsp;Necrotic</span>
+            </div>
+            <div class="hud-cell">
+                <span class="hud-label">Immune kills</span><span class="hud-value" id="hud-kills">0</span>
+            </div>
+            <div class="hud-cell"><span class="hud-label">Render mode</span>
+                <span class="state-count"><span class="state-dot" style="background:var(--tone-oxygen-high)"></span>O₂ field</span>
+                <span class="state-count"><span class="state-dot" style="background:var(--tone-vessel)"></span>Blood vessels</span>
+            </div>
+        </div>
+
+        <div class="stage-meta"><span>DRAG TO ORBIT</span><span>SCROLL/PINCH TO ZOOM</span><span>720° ORBIT</span></div>
+      </section>
+
+      <aside class="sidebar">
+        <header class="panel-top">
+          <div class="panel-ident">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            SIMULATION SETTINGS
+          </div>
+        </header>
+        <div class="panel-body">
+          <h1 class="panel-heading">Tumor Growth Simulator</h1>
+          <p class="panel-intro">Three-dimensional model of oxygen diffusion and tumor cell growth on a voxel grid</p>
+          <div id="panel-sections"></div>
+        </div>
+        <footer class="panel-footer">
+          <div class="action-row" id="panel-actions"></div>
+          <div class="flow-note">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg>
+            <span>This simulation is for visualization purposes only</span>
+          </div>
+        </footer>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

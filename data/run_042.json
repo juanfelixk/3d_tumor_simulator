@@ -1,0 +1,86 @@
+{
+ "run": 42,
+ "grid": [
+  48,
+  48,
+  48
+ ],
+ "snapshots": 10,
+ "intervalHours": 50,
+ "times": [
+  0,
+  50,
+  100,
+  150,
+  200,
+  250,
+  300,
+  350,
+  400,
+  450
+ ],
+ "counts": [
+  {
+   "proliferating": 1,
+   "quiescent": 0,
+   "necrotic": 0
+  },
+  {
+   "proliferating": 1,
+   "quiescent": 0,
+   "necrotic": 0
+  },
+  {
+   "proliferating": 1,
+   "quiescent": 1,
+   "necrotic": 0
+  },
+  {
+   "proliferating": 1,
+   "quiescent": 2,
+   "necrotic": 0
+  },
+  {
+   "proliferating": 2,
+   "quiescent": 2,
+   "necrotic": 0
+  },
+  {
+   "proliferating": 3,
+   "quiescent": 3,
+   "necrotic": 0
+  },
+  {
+   "proliferating": 6,
+   "quiescent": 3,
+   "necrotic": 0
+  },
+  {
+   "proliferating": 12,
+   "quiescent": 2,
+   "necrotic": 0
+  },
+  {
+   "proliferating": 13,
+   "quiescent": 1,
+   "necrotic": 0
+  },
+  {
+   "proliferating": 18,
+   "quiescent": 0,
+   "necrotic": 0
+  }
+ ],
+ "aggressiveness": 0.6,
+ "vesselDensityTarget": 0.027156820394961603,
+ "vesselDensityActual": 0.029595269097222224,
+ "ctlDensity": 0.1,
+ "seed": 1317094956,
+ "designSeed": 1317094956,
+ "layoutRedraws": 0,
+ "boundaryHitAt": null,
+ "extinctAt": null,
+ "killed": 13,
+ "notConvergedRelaxations": 0,
+ "initialRelaxSteps": 565
+}
