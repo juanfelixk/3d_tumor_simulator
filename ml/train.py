@@ -4,6 +4,10 @@ LOCAL:
 PYTORCH_ENABLE_MPS_FALLBACK=1 python ml/train.py --data data --out checkpoints
 
 VPS:
+python3 -m venv .venv
+source .venv/bin/activate
+pip install torch numpy pandas scipy
+
 tmux new -s train
 source .venv/bin/activate
 python ml/train.py --data data --out checkpoints --workers 4
