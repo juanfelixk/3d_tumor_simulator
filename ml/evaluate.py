@@ -2,12 +2,14 @@
 
   python ml/evaluate.py --data data --ckpt checkpoints
 
-Writes checkpoints/test_pairs.csv (one row per pair) and checkpoints/test_by_dt.csv.
+Compares the U-Net with two baselines (see baselines.py):
+  persistence  tumor at t+dt = tumor at t
+  isotropic    tumor at t grown uniformly by a radius fitted per (A, dt) on the training runs
+The fitted radii are saved to <ckpt>/dilation_radii.json (refit with --refit-radii).
 
-Baseline (persistence): predict that the tumor at t+dt occupies exactly the voxels it occupies
-at t. It needs no training; the U-Net should beat it, by more as dt grows.
-Predicted volume is reported two ways: expected count (sum of probabilities) and the
-binarised count at tau. The true volume is the simulated tumor cell count.
+Writes <ckpt>/test_pairs.csv (one row per pair) and <ckpt>/test_by_dt.csv.
+U-Net volume = expected count (sum of probabilities); baselines are 0/1 maps, so their Brier
+equals the fraction of mismatched voxels.
 """
 import argparse
 import csv
@@ -19,9 +21,12 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
+from baselines import binary_metrics, dist_to_tumor, fit_radii, key
 from dataset import C_IN, TumorPairs
 from metrics import brier_per_sample, dice_per_sample
 from unet3d import UNet3D
+
+METHODS = [("unet", "U-Net"), ("persist", "Persistence"), ("iso", "Isotropic growth")]
 
 
 def main():
@@ -29,6 +34,7 @@ def main():
     ap.add_argument("--data", default="data")
     ap.add_argument("--ckpt", default="checkpoints")
     ap.add_argument("--batch", type=int, default=4)
+    ap.add_argument("--refit-radii", action="store_true")
     args = ap.parse_args()
     ck = Path(args.ckpt)
     device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
@@ -36,6 +42,16 @@ def main():
     split = json.loads((ck / "split.json").read_text())
     log = json.loads((ck / "train_log.json").read_text())
     tau = log["tau"]
+
+    # isotropic-growth baseline: fit radii on the training runs only
+    radii_path = ck / "dilation_radii.json"
+    if args.refit_radii or not radii_path.exists():
+        print("fitting isotropic-growth radii on training runs ...", flush=True)
+        tr = TumorPairs(args.data, split["train"])
+        radii = fit_radii(tr.runs, tr.pairs)
+        radii_path.write_text(json.dumps(radii, indent=1))
+        del tr
+    radii = json.loads(radii_path.read_text())
 
     ds = TumorPairs(args.data, split["test"])
     dl = DataLoader(ds, batch_size=args.batch)
@@ -52,24 +68,25 @@ def main():
             dice = dice_per_sample(b, y * m)
             vol_true = (y * m).sum((1, 2, 3, 4))
             vol_exp = (p * m).sum((1, 2, 3, 4))
-            vol_bin = b.sum((1, 2, 3, 4))
-            # persistence baseline: tumor at t (channels 1-3 = proliferating, quiescent, necrotic)
-            pb = x[:, 1:4].sum(1, keepdim=True).clamp(max=1) * m
-            brier_pb = brier_per_sample(pb, y, m)
-            dice_pb = dice_per_sample(pb, y * m)
-            vol_pb = pb.sum((1, 2, 3, 4))
             for i in range(x.size(0)):
                 ri, a, bb = ds.pairs[k]
-                meta = ds.runs[ri]["meta"]
+                run = ds.runs[ri]
+                meta = run["meta"]
+                occ = run["states"][a] != 0
+                yt = run["states"][bb] != 0
+                mask = run["vessel"] == 0
+                d = dist_to_tumor(occ)
+                r = radii[key(meta["aggressiveness"], float(dt[i]))]
+                br_p, di_p, vo_p = binary_metrics(occ, yt, mask)
+                br_i, di_i, vo_i = binary_metrics(d <= r, yt, mask)
                 rows.append({
                     "run": meta["run"], "A": meta["aggressiveness"],
                     "vessel_density": round(meta["vesselDensityTarget"], 4),
-                    "t": meta["times"][a], "dt": float(dt[i]),
-                    "brier": float(brier[i]), "dice": float(dice[i]),
-                    "vol_true": int(vol_true[i]), "vol_expected": float(vol_exp[i]),
-                    "vol_binary": int(vol_bin[i]),
-                    "brier_persist": float(brier_pb[i]), "dice_persist": float(dice_pb[i]),
-                    "vol_persist": int(vol_pb[i]),
+                    "t": meta["times"][a], "dt": float(dt[i]), "vol_true": int(vol_true[i]),
+                    "brier_unet": float(brier[i]), "dice_unet": float(dice[i]),
+                    "vol_unet": float(vol_exp[i]), "vol_unet_binary": int(b[i].sum()),
+                    "brier_persist": br_p, "dice_persist": di_p, "vol_persist": vo_p,
+                    "brier_iso": br_i, "dice_iso": di_i, "vol_iso": vo_i, "iso_radius": r,
                 })
                 k += 1
 
@@ -83,34 +100,29 @@ def main():
     for dt in sorted(by_dt):
         g = by_dt[dt]
         vt = np.array([r["vol_true"] for r in g], float)
-        ve = np.array([r["vol_expected"] for r in g], float)
-        vp = np.array([r["vol_persist"] for r in g], float)
-        summary.append({
-            "dt": dt, "n_pairs": len(g),
-            "brier_mean": np.mean([r["brier"] for r in g]),
-            "dice_mean": np.mean([r["dice"] for r in g]),
-            "dice_std": np.std([r["dice"] for r in g]),
-            "vol_rel_err_mean": float(np.mean(np.abs(ve - vt) / np.maximum(vt, 1))),
-            "brier_persist_mean": np.mean([r["brier_persist"] for r in g]),
-            "dice_persist_mean": np.mean([r["dice_persist"] for r in g]),
-            "dice_persist_std": np.std([r["dice_persist"] for r in g]),
-            "vol_rel_err_persist_mean": float(np.mean(np.abs(vp - vt) / np.maximum(vt, 1))),
-        })
+        s = {"dt": dt, "n_pairs": len(g)}
+        for mk, _ in METHODS:
+            vp = np.array([r[f"vol_{mk}"] for r in g], float)
+            s[f"brier_{mk}"] = float(np.mean([r[f"brier_{mk}"] for r in g]))
+            s[f"dice_{mk}"] = float(np.mean([r[f"dice_{mk}"] for r in g]))
+            s[f"dice_{mk}_std"] = float(np.std([r[f"dice_{mk}"] for r in g]))
+            s[f"volerr_{mk}"] = float(np.mean(np.abs(vp - vt) / np.maximum(vt, 1)))
+        summary.append(s)
     with open(ck / "test_by_dt.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=summary[0].keys()); w.writeheader(); w.writerows(summary)
 
     print(f"tau = {tau}   test pairs = {len(rows)}")
-    print(f"{'':11}| {'U-Net':^33} | {'Persistence baseline':^33}")
-    print(f"{'dt[h]':>6} {'n':>4} | {'Brier':>8} {'Dice':>14} {'|dV|/V':>8} | "
-          f"{'Brier':>8} {'Dice':>14} {'|dV|/V':>8}")
-    for s in summary:
-        print(f"{s['dt']:6.0f} {s['n_pairs']:4d} | {s['brier_mean']:8.5f} "
-              f"{s['dice_mean']:7.3f}±{s['dice_std']:.3f} {s['vol_rel_err_mean']:8.3f} | "
-              f"{s['brier_persist_mean']:8.5f} {s['dice_persist_mean']:7.3f}±{s['dice_persist_std']:.3f} "
-              f"{s['vol_rel_err_persist_mean']:8.3f}")
-    m = lambda key: np.mean([r[key] for r in rows])
-    print(f"overall U-Net:       Brier {m('brier'):.5f}  Dice {m('dice'):.4f}")
-    print(f"overall persistence: Brier {m('brier_persist'):.5f}  Dice {m('dice_persist'):.4f}")
+    for mk, name in METHODS:
+        print(f"\n{name}")
+        print(f"{'dt[h]':>6} {'n':>4} {'Brier':>9} {'Dice':>14} {'|dV|/V':>8}")
+        for s in summary:
+            print(f"{s['dt']:6.0f} {s['n_pairs']:4d} {s[f'brier_{mk}']:9.5f} "
+                  f"{s[f'dice_{mk}']:7.3f}±{s[f'dice_{mk}_std']:.3f} {s[f'volerr_{mk}']:8.3f}")
+    print("\noverall")
+    for mk, name in METHODS:
+        print(f"  {name:17s} Brier {np.mean([r[f'brier_{mk}'] for r in rows]):.5f}  "
+              f"Dice {np.mean([r[f'dice_{mk}'] for r in rows]):.4f}")
+    print(f"\nisotropic radii (voxels) per A|dt: {radii}")
 
 
 if __name__ == "__main__":
