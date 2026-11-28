@@ -1,6 +1,17 @@
 """Train the 3D U-Net with masked BCE, early-stop on validation loss, then pick tau on validation.
 
-  PYTORCH_ENABLE_MPS_FALLBACK=1 python ml/train.py --data data --out checkpoints
+LOCAL:
+PYTORCH_ENABLE_MPS_FALLBACK=1 python ml/train.py --data data --out checkpoints
+
+VPS:
+tmux new -s train
+source .venv/bin/activate
+python ml/train.py --data data --out checkpoints --workers 4
+
+tmux ls
+tmux attach -t train
+
+tmux detach-client -s train
 """
 import argparse
 import json
