@@ -17,7 +17,7 @@
   --tone-vessel: oklch(0.67 0.22 24);
   --tone-oxygen-high: oklch(0.73 0.12 184);
 
-  /* sequential pO2 ramp, low -> high (read by palette.ts; legend uses the same vars) */
+  /* pO2 ramp, low -> high */
   --o2-0: oklch(0.24 0.07 262);
   --o2-1: oklch(0.38 0.10 240);
   --o2-2: oklch(0.55 0.12 215);

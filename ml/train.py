@@ -1,4 +1,4 @@
-"""Train the 3D U-Net with masked BCE, early-stop on validation loss, then pick tau on validation.
+"""Train 3D U-Net and select tau.
 
 LOCAL:
 PYTORCH_ENABLE_MPS_FALLBACK=1 python ml/train.py --data data --out checkpoints
@@ -9,7 +9,7 @@ source .venv/bin/activate
 pip install torch numpy pandas scipy
 
 tmux new -s train
-source .venv/bin/activate
+source ~/venv/bin/activate
 python ml/train.py --data data --out checkpoints --workers 4
 
 tmux ls
@@ -39,7 +39,7 @@ def fmt(sec):
 
 
 def progress(phase, i, n, t0, loss=None):
-    """One self-overwriting status line: phase, batch i/n, elapsed, ETA, running loss."""
+    """Print progress line."""
     el = time.time() - t0
     eta = el / i * (n - i)
     msg = f"\r  {phase:5s} batch {i:4d}/{n} ({100 * i / n:5.1f}%) | {fmt(el)} elapsed, ETA {fmt(eta)}"
@@ -62,13 +62,16 @@ def collect_probs(model, loader, device):
     t0 = time.time()
     for i, (x, y, m, dt) in enumerate(loader, 1):
         p = torch.sigmoid(model(x.to(device))).float().cpu()
-        ps.append(p); ys.append(y); ms.append(m); dts.append(dt)
+        ps.append(p)
+        ys.append(y)
+        ms.append(m)
+        dts.append(dt)
         progress("tau", i, len(loader), t0)
     return torch.cat(ps), torch.cat(ys), torch.cat(ms), torch.cat(dts)
 
 
 def select_tau(p, y, m, grid=np.round(np.arange(0.05, 0.951, 0.025), 3)):
-    """Single global threshold maximising mean Dice over all validation pairs."""
+    """Pick tau maximising mean val Dice."""
     scores = {float(t): dice_per_sample((p > t).float() * m, y * m).mean().item() for t in grid}
     best = max(scores, key=scores.get)
     return best, scores
@@ -87,9 +90,12 @@ def main():
     ap.add_argument("--workers", type=int, default=2)
     args = ap.parse_args()
 
-    random.seed(args.seed); np.random.seed(args.seed); torch.manual_seed(args.seed)
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
     device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
-    out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
 
     split = split_runs(args.data, seed=args.seed)
     (out / "split.json").write_text(json.dumps(split, indent=1))
@@ -127,7 +133,7 @@ def main():
             tr_loss += loss.item() * x.size(0)
             seen += x.size(0)
             progress("train", i, len(train_dl), t_ep, tr_loss / seen)
-        tr_loss /= seen   # drop_last=True: average over the samples actually used
+        tr_loss /= seen
 
         model.eval()
         va_loss, t_va = 0.0, time.time()
@@ -150,7 +156,7 @@ def main():
               f"| epoch {fmt(ep_time)}, total {fmt(time.time() - t_start)}  "
               + ("| best so far, saved" if improved else f"| no improvement {bad}/{args.patience}"),
               flush=True)
-        (out / "history.json").write_text(json.dumps(history, indent=1))  # readable while training
+        (out / "history.json").write_text(json.dumps(history, indent=1))
         if not improved and bad >= args.patience:
             print(f"early stop: no val improvement for {args.patience} epochs")
             break
@@ -161,8 +167,12 @@ def main():
     tau, scores = select_tau(p, y, m)
     print(f"selected tau = {tau}  (val mean Dice {scores[tau]:.4f})")
     (out / "train_log.json").write_text(json.dumps({
-        "args": vars(args), "best_val_bce": best_val, "tau": tau,
-        "val_dice_by_tau": scores, "history": history}, indent=1))
+        "args": vars(args),
+        "best_val_bce": best_val,
+        "tau": tau,
+        "val_dice_by_tau": scores,
+        "history": history,
+    }, indent=1))
 
 
 if __name__ == "__main__":

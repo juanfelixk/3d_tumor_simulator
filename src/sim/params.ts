@@ -25,7 +25,7 @@ export interface Params {
     qMax: number; // mmHg/s
     qHealthy: number; // mmHg/s
     Km: number; // mmHg
-    f: number; // proliferating = 1, quiescent = 0.2 (Gerlee & Anderson, 2010), necrotic/empty = 0
+    f: number; // quiescent = 0.2 (Gerlee & Anderson, 2010)
 
     // cell-state thresholds
     pNecrotic: number; // mmHg
@@ -41,13 +41,13 @@ export interface Params {
 
     // immune
     killProb: number; // per contact
-    hitFreq: number; // contacts/h 
+    hitFreq: number; // contacts/h
     nonExposedFactor: number;
     immuneMinCells: number; // min cells before immune killing starts
     ctlDensity: number;
 
     // numerics
-    cellTickHours: number; // tick per hour
+    cellTickHours: number; // hours per tick
     dtSafety: number;
     steadyTol: number;
     seed: number;
@@ -67,7 +67,7 @@ export const DEFAULTS: Params = {
     qMax: 15, // (Lagerlof & Bernhardt, 2016)
     qHealthy: 10, // (Taylor & Létourneau, 2024)
     Km: 1, // (Lagerlof & Bernhardt, 2016)
-    f: 1, 
+    f: 1,
 
     pNecrotic: 10,
     pProliferating: 14,

@@ -1,7 +1,6 @@
-"""Use after stopping train.py early (Ctrl+C): pick tau from checkpoints/best.pt and write train_log.json.
+"""Pick tau from best.pt after stopping train.py early.
 
-  PYTORCH_ENABLE_MPS_FALLBACK=1 python ml/finalize.py --data data --ckpt checkpoints
-Then run evaluate.py as usual.
+PYTORCH_ENABLE_MPS_FALLBACK=1 python ml/finalize.py --data data --ckpt checkpoints
 """
 import argparse
 import json
@@ -19,7 +18,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data")
     ap.add_argument("--ckpt", default="checkpoints")
-    ap.add_argument("--base", type=int, default=16)   # must match the value used in train.py
+    ap.add_argument("--base", type=int, default=16)  # must match train.py
     ap.add_argument("--batch", type=int, default=4)
     args = ap.parse_args()
     ck = Path(args.ckpt)
@@ -37,8 +36,11 @@ def main():
     print(f"selected tau = {tau}  (val mean Dice {scores[tau]:.4f})  best val BCE {best_val}")
     (ck / "train_log.json").write_text(json.dumps({
         "args": {"base": args.base, "stopped_early_manually": True},
-        "best_val_bce": best_val, "tau": tau,
-        "val_dice_by_tau": scores, "history": history}, indent=1))
+        "best_val_bce": best_val,
+        "tau": tau,
+        "val_dice_by_tau": scores,
+        "history": history,
+    }, indent=1))
 
 
 if __name__ == "__main__":

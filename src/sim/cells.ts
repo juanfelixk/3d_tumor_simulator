@@ -6,15 +6,21 @@ const { EMPTY, PROLIFERATING, QUIESCENT, NECROTIC } = CELL_STATE;
 
 function clearCell(g: Grid, c: number): void {
     g.state[c] = EMPTY;
-    g.age[c] = 0; g.tLow[c] = 0; g.tNec[c] = 0; g.tRec[c] = 0;
+    g.age[c] = 0;
+    g.tLow[c] = 0;
+    g.tNec[c] = 0;
+    g.tRec[c] = 0;
 }
 
 function startCell(g: Grid, c: number): void {
     g.state[c] = PROLIFERATING;
-    g.age[c] = 0; g.tLow[c] = 0; g.tNec[c] = 0; g.tRec[c] = 0;
+    g.age[c] = 0;
+    g.tLow[c] = 0;
+    g.tNec[c] = 0;
+    g.tRec[c] = 0;
 }
 
-// a free voxel = valid, empty, not a vessel
+// free = valid, empty, not vessel
 const free = new Int32Array(6);
 function pickFreeNeighbor(g: Grid, c: number, rng: () => number): number {
     let n = 0;
@@ -37,8 +43,7 @@ function isExposed(g: Grid, c: number): boolean {
     return false;
 }
 
-// 1 proliferating cell at the non-vessel voxel nearest the domain center.
-// p is left as-is: the field was already relaxed, so it holds the equilibrium value.
+// seed one cell nearest the center
 export function seedTumor(g: Grid): number {
     const cx = (g.Nx - 1) / 2, cy = (g.Ny - 1) / 2, cz = (g.Nz - 1) / 2;
     let best = -1, bd = Infinity;
@@ -65,13 +70,15 @@ export function createCells(g: Grid, prm: Params, rngCell: () => number, rngImmu
         const { p, state, age, tLow, tNec, tRec, updated } = g;
         const tDiv = prm.tDivision / prm.aggressiveness;
 
-        // snapshot occupied voxels, shuffled so growth has no scan-order bias
+        // shuffle occupied voxels
         updated.fill(0);
         let n = 0;
         for (let c = 0; c < g.N; c++) if (state[c] !== EMPTY) order[n++] = c;
         for (let i = n - 1; i > 0; i--) {
             const j = Math.floor(rngCell() * (i + 1));
-            const t = order[i]!; order[i] = order[j]!; order[j] = t;
+            const t = order[i]!;
+            order[i] = order[j]!;
+            order[j] = t;
         }
 
         for (let m = 0; m < n; m++) {
@@ -86,7 +93,7 @@ export function createCells(g: Grid, prm: Params, rngCell: () => number, rngImmu
             tRec[c] = (pc > prm.pResume) ? tRec[c]! + dt : 0;
 
             if (s === QUIESCENT && tNec[c]! >= prm.tNecrosis) state[c] = NECROTIC;
-            else if (s === PROLIFERATING && tLow[c]! >= prm.tQuiescent) state[c] = QUIESCENT; // age paused, not reset
+            else if (s === PROLIFERATING && tLow[c]! >= prm.tQuiescent) state[c] = QUIESCENT;
             else if (s === QUIESCENT && tRec[c]! >= prm.tResume) state[c] = PROLIFERATING;
 
             if (state[c] === PROLIFERATING && pc >= prm.pProliferating) {
@@ -97,7 +104,7 @@ export function createCells(g: Grid, prm: Params, rngCell: () => number, rngImmu
                         startCell(g, c);
                         startCell(g, q);
                         updated[q] = 1;
-                    } // blocked: age keeps accumulating and division retries next tick
+                    } // blocked: retry next tick
                 }
             }
         }
@@ -110,7 +117,7 @@ export function createCells(g: Grid, prm: Params, rngCell: () => number, rngImmu
 
         const base = prm.killProb * prm.ctlDensity;
         kills.length = 0;
-        // decide against the pre-event configuration, then apply
+        // decide first, then apply
         for (let c = 0; c < g.N; c++) {
             if (g.state[c] === EMPTY) continue;
             const pk = Math.min(1, base * (isExposed(g, c) ? 1 : prm.nonExposedFactor));

@@ -1,15 +1,6 @@
-"""Evaluate the trained model on the held-out test runs and report metrics as a function of dt.
+"""Evaluate U-Net and baselines on test runs.
 
-  python ml/evaluate.py --data data --ckpt checkpoints
-
-Compares the U-Net with two baselines (see baselines.py):
-  persistence  tumor at t+dt = tumor at t
-  isotropic    tumor at t grown uniformly by a radius fitted per (A, dt) on the training runs
-The fitted radii are saved to <ckpt>/dilation_radii.json (refit with --refit-radii).
-
-Writes <ckpt>/test_pairs.csv (one row per pair) and <ckpt>/test_by_dt.csv.
-U-Net volume = expected count (sum of probabilities); baselines are 0/1 maps, so their Brier
-equals the fraction of mismatched voxels.
+python ml/evaluate.py --data data --ckpt checkpoints
 """
 import argparse
 import csv
@@ -43,7 +34,7 @@ def main():
     log = json.loads((ck / "train_log.json").read_text())
     tau = log["tau"]
 
-    # isotropic-growth baseline: fit radii on the training runs only
+    # fit radii on train runs
     radii_path = ck / "dilation_radii.json"
     if args.refit_radii or not radii_path.exists():
         print("fitting isotropic-growth radii on training runs ...", flush=True)
@@ -91,7 +82,9 @@ def main():
                 k += 1
 
     with open(ck / "test_pairs.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=rows[0].keys()); w.writeheader(); w.writerows(rows)
+        w = csv.DictWriter(f, fieldnames=rows[0].keys())
+        w.writeheader()
+        w.writerows(rows)
 
     by_dt = defaultdict(list)
     for r in rows:
@@ -109,7 +102,9 @@ def main():
             s[f"volerr_{mk}"] = float(np.mean(np.abs(vp - vt) / np.maximum(vt, 1)))
         summary.append(s)
     with open(ck / "test_by_dt.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=summary[0].keys()); w.writeheader(); w.writerows(summary)
+        w = csv.DictWriter(f, fieldnames=summary[0].keys())
+        w.writeheader()
+        w.writerows(summary)
 
     print(f"tau = {tau}   test pairs = {len(rows)}")
     for mk, name in METHODS:

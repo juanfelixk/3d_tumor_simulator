@@ -11,7 +11,7 @@ export function mulberry32(seed: number): Rng {
     };
 }
 
-// independent streams derived from one user seed, so changing one subsystem (e.g. vessel density) doesn't shift the random sequence of another
+// independent RNG streams per subsystem
 export const STREAM = { VESSELS: 1, DIVISION: 2, IMMUNE: 3 } as const;
 
 export function makeRng(seed: number, stream: number): Rng {

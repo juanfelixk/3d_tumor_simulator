@@ -1,11 +1,4 @@
-"""Non-learned baselines for the tumor prediction task (numpy + scipy, no torch).
-
-Persistence:        tumor at t+dt = tumor at t.
-Isotropic growth:   tumor at t grown equally in every direction by a radius r (in voxels).
-                    One r per (aggressiveness, dt), fitted on the TRAINING runs to maximise
-                    mean Dice. It knows how much tumors grow on average, but not where:
-                    it ignores vessels and the oxygen field. r = 0 is persistence.
-"""
+"""Non-learned baselines: persistence and isotropic growth."""
 from collections import defaultdict
 
 import numpy as np
@@ -15,14 +8,14 @@ RADII = np.round(np.arange(0.0, 20.001, 0.5), 2)
 
 
 def dist_to_tumor(occ: np.ndarray) -> np.ndarray:
-    """Euclidean distance (voxels) from every voxel to the nearest tumor voxel."""
+    """Distance to nearest tumor voxel."""
     if not occ.any():
         return np.full(occ.shape, np.inf, dtype=np.float32)
     return distance_transform_edt(~occ).astype(np.float32)
 
 
 def dice_curve(d: np.ndarray, y: np.ndarray, mask: np.ndarray, radii=RADII) -> np.ndarray:
-    """Dice of the prediction {d <= r} for every r, computed in one pass via sorted distances."""
+    """Dice of {d <= r} for every r."""
     dm = np.sort(d[mask])
     dy = np.sort(d[mask & y])
     inter = np.searchsorted(dy, radii, side="right")
@@ -36,7 +29,7 @@ def key(a_value: float, dt: float) -> str:
 
 
 def fit_radii(runs: list, pairs: list) -> dict:
-    """Best radius per (A, dt) on the given (training) pairs."""
+    """Best radius per (A, dt)."""
     curves = defaultdict(list)
     for ri, a, b in pairs:
         run = runs[ri]
@@ -50,7 +43,7 @@ def fit_radii(runs: list, pairs: list) -> dict:
 
 
 def binary_metrics(pred: np.ndarray, y: np.ndarray, mask: np.ndarray) -> tuple[float, float, int]:
-    """Brier (= mismatch rate for a 0/1 prediction), Dice, predicted volume; non-vessel voxels only."""
+    """Brier, Dice, predicted volume on non-vessel voxels."""
     p, t = pred & mask, y & mask
     brier = float((p ^ t).sum() / mask.sum())
     denom = p.sum() + t.sum()

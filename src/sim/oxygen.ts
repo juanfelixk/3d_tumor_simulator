@@ -20,7 +20,7 @@ export function stepOxygen(g: Grid, prm: Params, dt: number, fTumor: Float32Arra
 
     for (let c = 0; c < N; c++) {
         if (vessel[c]) {
-            pNext[c] = pBlood; // reset for vessel voxel
+            pNext[c] = pBlood;
             continue;
         }
         const pc = p[c]!;
@@ -30,16 +30,16 @@ export function stepOxygen(g: Grid, prm: Params, dt: number, fTumor: Float32Arra
         const s = state[c]!;
         const R = (s === CELL_STATE.EMPTY) ? qHealthy : qMax * (pc / (Km + pc)) * fTumor[s]!;
 
-        let pn = pc + (coef * lap) - (dt * R); // calculate new p
-        if (pn < 0) pn = 0; // prevents p < 0
+        let pn = pc + (coef * lap) - (dt * R);
+        if (pn < 0) pn = 0;
         pNext[c] = pn;
 
-        const d = Math.abs(pn - pc); 
-        if (d > maxDelta) maxDelta = d; // to determine equilibrium state
+        const d = Math.abs(pn - pc);
+        if (d > maxDelta) maxDelta = d;
     }
 
-    g.swapOxygen(); // set next voxel
-    return maxDelta; // to determine equilibrium state
+    g.swapOxygen();
+    return maxDelta;
 }
 
 export interface RelaxResult {
@@ -49,7 +49,7 @@ export interface RelaxResult {
 }
 
 export function relaxOxygen(g: Grid, prm: Params, maxSteps = 200_000): RelaxResult {
-    if (prm.dtSafety > 1) throw new Error('dtSafety must be <= 1 for stability'); // stability check
+    if (prm.dtSafety > 1) throw new Error('dtSafety must be <= 1 for stability');
     const dt = oxygenDt(prm);
     const fTumor = tumorFactors(prm);
     let steps = 0;

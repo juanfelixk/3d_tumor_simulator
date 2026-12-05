@@ -1,18 +1,8 @@
-// Headless dataset generator for the 3D U-Net.
-// Run from the project root:  npx tsx scripts/generate.ts --runs 100 --out data
-// Parallel: start several processes with disjoint ranges, e.g.
+// Headless dataset generator.
+// npx tsx scripts/generate.ts --runs 100 --out data
+// Parallel:
 //   npx tsx scripts/generate.ts --start 0  --count 25 &
-//   npx tsx scripts/generate.ts --start 25 --count 25 &  ...
-//
-// Experimental design (fixed here, recorded in every run's JSON):
-//   VARIED   aggressiveness A  in {0.6, 1.1, 2.0}, balanced (cycled across runs)
-//   VARIED   vessel density    in [1%, 4%], stratified within each A level
-//   VARIED   vessel placement + division/immune randomness  (via seed)
-//   CONSTANT CTL density       = 10% (DEFAULTS.ctlDensity)
-//
-// Output per run i:
-//   run_XXX.bin  : SNAPSHOTS x N bytes of cell state, then N bytes of vessel map (Uint8, x-fastest)
-//   run_XXX.json : parameters, snapshot times, per-snapshot counts, flags
+//   npx tsx scripts/generate.ts --start 25 --count 25 &
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,10 +13,10 @@ import { makeRng, STREAM } from '../src/sim/rng.ts';
 import { createCells, seedTumor } from '../src/sim/cells.ts';
 
 const SNAPSHOTS = 10;
-const INTERVAL_H = 50;          // snapshots at t = 0, 50, ..., 450 h  -> 45 pairs, dt = 50..450 h
+const INTERVAL_H = 50;          // t = 0, 50, ..., 450 h
 const VD_MIN = 0.01, VD_MAX = 0.04;
-const CTL_FIXED = DEFAULTS.ctlDensity; // 0.10
-const MASTER_SEED = 20261127;   // makes the whole dataset reproducible
+const CTL_FIXED = DEFAULTS.ctlDensity;
+const MASTER_SEED = 20261127;
 
 function arg(name: string, def: number | string): string {
     const i = process.argv.indexOf(`--${name}`);
@@ -38,10 +28,7 @@ const COUNT = Number(arg('count', RUNS - START));
 const OUT = arg('out', 'data');
 mkdirSync(OUT, { recursive: true });
 
-// Design table for ALL runs, computed identically in every process.
-// A is cycled so each level gets ~RUNS/3 runs; vessel density is stratified
-// (one random draw per equal-width stratum, strata shuffled) inside each A level,
-// so every A level covers the whole 1-4% range.
+// design table: A cycled, vessel density stratified per A
 function design(): Array<{ A: number; vd: number; seed: number }> {
     const rng = makeRng(MASTER_SEED, 99);
     const nA = AGGRESSIVENESS_OPTIONS.length;
@@ -51,7 +38,10 @@ function design(): Array<{ A: number; vd: number; seed: number }> {
     for (const runs of byA) {
         const m = runs.length;
         const strata = Array.from({ length: m }, (_, i) => i);
-        for (let i = m - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [strata[i], strata[j]] = [strata[j]!, strata[i]!]; }
+        for (let i = m - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [strata[i], strata[j]] = [strata[j]!, strata[i]!];
+        }
         runs.forEach((r, i) => { vd[r] = VD_MIN + (VD_MAX - VD_MIN) * (strata[i]! + rng()) / m; });
     }
     const used = new Set<number>();
@@ -68,9 +58,7 @@ function runOne(r: number, d: { A: number; vd: number; seed: number }): void {
     const g = new Grid(prm);
     const t0 = Date.now();
 
-    // Same order as main.ts recompute(). The seed always goes at the domain center, and
-    // in roughly half of the layouts that voxel is hypoxic (< pProliferating), so the seed
-    // never divides. Such layouts are redrawn with a derived seed, so every run can grow.
+    // redraw layout until the seed voxel can proliferate
     let init = { steps: 0, maxDelta: 0, converged: false };
     let layoutRedraws = 0;
     for (;;) {
@@ -97,7 +85,7 @@ function runOne(r: number, d: { A: number; vd: number; seed: number }): void {
         if (s > 0) {
             for (let k = 0; k < ticksPerSnap; k++) {
                 cells.step();
-                // one oxygen relaxation per cell tick (= main.ts at speed 1); warm start from the previous field
+                // one relaxation per tick
                 if (extinctAt === null && !relaxOxygen(g, prm).converged) notConverged++;
             }
         }

@@ -1,5 +1,6 @@
 # Logs
 logs
+data_200
 *.log
 npm-debug.log*
 yarn-debug.log*

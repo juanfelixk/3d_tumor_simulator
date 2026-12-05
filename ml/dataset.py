@@ -1,15 +1,6 @@
-"""Loads simulator runs and builds (snapshot t, snapshot t+dt) training pairs.
+"""Load simulator runs and build (t, t+dt) training pairs.
 
-Input channels (C_IN = 8), all shaped (D, H, W) = (Nz, Ny, Nx):
-  0-3  one-hot cell state at t: empty, proliferating, quiescent, necrotic
-  4    vessel map (binary)
-  5    aggressiveness A, scaled to [0, 1] over {0.6, 1.1, 2.0}
-  6    vessel density target, scaled to [0, 1] over [1%, 4%]
-  7    dt, scaled to [0, 1] over [0, 450] h
-Target: 1 where the voxel holds any tumor cell (proliferating, quiescent or necrotic) at t+dt.
-Mask:   1 on non-vessel voxels (loss and metrics ignore vessel voxels).
-
-CTL density is constant in this dataset (10%), so it is not an input channel.
+Channels: 0-3 one-hot state, 4 vessel, 5 aggressiveness, 6 vessel density, 7 dt.
 """
 import json
 import random
@@ -32,14 +23,14 @@ def load_run(path_json: Path) -> dict:
     s = meta["snapshots"]
     raw = np.fromfile(path_json.with_suffix(".bin"), dtype=np.uint8)
     assert raw.size == (s + 1) * n, f"{path_json}: unexpected file size"
-    # simulator index = i + Nx*(j + Ny*k)  ->  C-order reshape gives [k, j, i]
+    # [k, j, i] order
     states = raw[: s * n].reshape(s, nz, ny, nx)
     vessel = raw[s * n:].reshape(nz, ny, nx)
     return {"meta": meta, "states": states, "vessel": vessel}
 
 
 def split_runs(data_dir: str, seed: int = 0, ratios=(0.70, 0.15, 0.15)) -> dict:
-    """Run-level 70/15/15 split, stratified by aggressiveness so every split has all three levels."""
+    """Run-level split stratified by aggressiveness."""
     metas = [json.loads(p.read_text()) for p in sorted(Path(data_dir).glob("run_*.json"))]
     by_a: dict[float, list[int]] = {}
     for m in metas:
@@ -60,7 +51,7 @@ class TumorPairs(Dataset):
     def __init__(self, data_dir: str, run_ids: list[int], augment: bool = False):
         self.runs = [load_run(Path(data_dir) / f"run_{r:03d}.json") for r in run_ids]
         self.augment = augment
-        self.pairs = []  # (run index, snapshot a, snapshot b)
+        self.pairs = []  # (run, a, b)
         for ri, run in enumerate(self.runs):
             s = run["meta"]["snapshots"]
             for a in range(s):
@@ -94,7 +85,7 @@ class TumorPairs(Dataset):
         mask = (1.0 - vessel).unsqueeze(0)
 
         if self.augment:
-            # mirror flips are exact symmetries: isotropic diffusion, zero-flux walls
+            # random flips
             for axis in (1, 2, 3):
                 if random.random() < 0.5:
                     x, y, mask = x.flip(axis), y.flip(axis), mask.flip(axis)
