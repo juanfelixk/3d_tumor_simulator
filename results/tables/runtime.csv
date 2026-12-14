@@ -1,0 +1,5 @@
+task,device,median_s,mean_s,sd_s,n
+simulator 450h default (A=1.1, VD 3%, CTL 10%),cpu-1thread,4.038,4.353,0.699,10
+simulator 450h aggressive (A=2.0, VD 3%, CTL 10%),cpu-1thread,11.062,10.941,1.312,10
+unet one prediction,cpu,0.15107,0.16256,0.04127,50
+unet one prediction,mps,0.07185,0.07196,0.00059,50

@@ -1,0 +1,13 @@
+{
+ "n": 69,
+ "excluded_runs": 1,
+ "min_cells": 10,
+ "slope_pp_per_pct": -6.704380352926524,
+ "intercept_pct": 30.730814382783862,
+ "slope_stderr": 0.7920874207471508,
+ "r_squared": 0.5167428881807054,
+ "pearson_r": -0.7188483067940727,
+ "pearson_p": 3.506806395989496e-12,
+ "spearman_rho": -0.7155676652948482,
+ "spearman_p": 4.8728166042020814e-12
+}
