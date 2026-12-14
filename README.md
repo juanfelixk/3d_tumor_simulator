@@ -147,7 +147,7 @@ This section follows Section III-A (mathematical model) and Section III-B (simul
 
 ### Domain
 
-The tissue is a cube of $48 \times 48 \times 48$ voxels with spacing $h = 20\,\mu\text{m}$, which is about one cell or one capillary diameter [22]. The whole box is 0.96 mm on each side. Each voxel stores:
+The tissue is a cube of $48 \times 48 \times 48$ voxels with spacing $h = 20$ µm, which is about one cell or one capillary diameter [22]. The whole box is 0.96 mm on each side. Each voxel stores:
 
 - its oxygen partial pressure $p_{i,j,k}$ (mmHg),
 - a tumor state: `EMPTY` (healthy tissue), `PROLIFERATING`, `QUIESCENT` or `NECROTIC`,
@@ -160,15 +160,15 @@ Arrays are flat, in x-fastest order: `idx = i + Nx·(j + Ny·k)`. A precomputed 
 
 Oxygen follows Fick's law with local consumption [3], [4], [17]. Henry's law ($c = \alpha p$) [11] lets the equation be written in partial pressure:
 
-$$
+```math
 \frac{\partial p}{\partial t} = D\,\nabla^2 p - R(p, S)
-$$
+```
 
 Tumor cells consume oxygen with Michaelis–Menten kinetics [4], [11]. Healthy tissue consumes at a constant rate. This is Eq. (1) in [main.pdf](main.pdf):
 
-$$
-R(p,S) = q_{\max}\,\frac{p}{K_m + p}\,f(S_\text{tumor}) + q_\text{healthy}\,f(S_\text{healthy}) \tag{1}
-$$
+```math
+R(p,S) = q_{\max}\,\frac{p}{K_m + p}\,f(S_\text{tumor}) + q_\text{healthy}\,f(S_\text{healthy})
+```
 
 | State | $f(S_\text{tumor})$ | $f(S_\text{healthy})$ |
 |---|---|---|
@@ -179,11 +179,11 @@ $$
 
 **Discretization** ([oxygen.ts](src/sim/oxygen.ts)): a 7-point central-difference Laplacian in space and explicit forward Euler in time [7]:
 
-$$
+```math
 p^{n+1}_{i,j,k} = p^n_{i,j,k} + \frac{D\Delta t}{h^2}\Big[\textstyle\sum_\text{6 nbrs} p^n - 6p^n_{i,j,k}\Big] - \Delta t\,R(p^n_{i,j,k}, S)
-$$
+```
 
-- **Stability.** Forward Euler needs $D\Delta t/h^2 \le 1/6$ and $q_{\max}\Delta t/K_m \le 1$. The code combines both into one bound, $\Delta t_{\max} = 1 / (6D/h^2 + q_{\max}/K_m) \approx 0.022\text{ s}$, and uses $0.95\,\Delta t_{\max} \approx 0.021$ s (`maxStableDt`, `dtSafety` in [params.ts](src/sim/params.ts)). With these values, $D\Delta t/h^2 \approx 0.106$.
+- **Stability.** Forward Euler needs $D\Delta t/h^2 \le 1/6$ and $q_{\max}\Delta t/K_m \le 1$. The code combines both into one bound, $\Delta t_{\max} = 1 / (6D/h^2 + q_{\max}/K_m) \approx 0.022\text{ s}$, and uses $0.95 \Delta t_{\max} \approx 0.021$ s (`maxStableDt`, `dtSafety` in [params.ts](src/sim/params.ts)). With these values, $D\Delta t/h^2 \approx 0.106$.
 - **Vessels** are fixed sources (Dirichlet): every step resets them to $p_\text{blood} = 40$ mmHg.
 - **Outer walls** are zero-flux (Neumann) [10]. A neighbor outside the grid is mapped to the voxel itself, so its term cancels in the Laplacian.
 - **Non-negativity.** $p$ is clamped at 0, because the constant healthy-tissue consumption would otherwise push it below zero in starved regions.
@@ -223,11 +223,11 @@ The tumor starts as one proliferating cell in the non-vessel voxel closest to th
 
 Cytotoxic T cell (CTL) encounters happen 1.2 times per simulated hour. At each encounter, every tumor cell is killed with probability
 
-$$
+```math
 P = P_\text{kill}\cdot\rho_\text{CTL}\cdot E,\qquad E = \begin{cases}1 & \text{if the cell has an empty, non-vessel face neighbor}\\ 1/250 & \text{otherwise}\end{cases}
-$$
+```
 
-with $P_\text{kill} = 5\,\%$ [15], an encounter rate of 1.2 per hour [16] and $\rho_\text{CTL}$ between 5 and 15 % [28]. Which cells die is decided for all cells first, and the kills are applied afterwards, so the order of visiting does not matter. A killed voxel turns back into healthy tissue. Immune killing only starts once the tumor has at least 10 cells (`immuneMinCells`). This is a modeling choice, not biology: it stops a newly seeded tumor from being wiped out immediately.
+with $P_	ext{kill}$ = 5 % [15], an encounter rate of 1.2 per hour [16] and $\rho_\text{CTL}$ between 5 and 15 % [28]. Which cells die is decided for all cells first, and the kills are applied afterwards, so the order of visiting does not matter. A killed voxel turns back into healthy tissue. Immune killing only starts once the tumor has at least 10 cells (`immuneMinCells`). This is a modeling choice, not biology: it stops a newly seeded tumor from being wiped out immediately.
 
 ### Randomness and reproducibility
 
@@ -286,7 +286,7 @@ This section covers Section III-C of [main.pdf](main.pdf), plus the run design a
 
 ### Training pairs ([ml/dataset.py](ml/dataset.py))
 
-Any snapshot at time $t$ can be paired with any later snapshot $t + \Delta t$ of the same run. That gives $\binom{10}{2} = 45$ pairs per run, with $\Delta t \in \{50, 100, \dots, 450\}$ h. Training on pairs instead of whole time series means the model does not depend on a fixed start time or sequence length, and each run yields many more samples.
+Any snapshot at time $t$ can be paired with any later snapshot $t + \Delta t$ of the same run. That gives $\binom{10}{2} = 45$ pairs per run, with $\Delta t \in \lbrace 50, 100, \dots, 450 \rbrace$ h. Training on pairs instead of whole time series means the model does not depend on a fixed start time or sequence length, and each run yields many more samples.
 
 **Split.** Runs are split 70 / 15 / 15, separately within each aggressiveness level (seed 0). All pairs from one run stay in the same set, so the model is always tested on vessel layouts it has never seen. With 200 runs this gives 140 / 30 / 30 runs and 6,300 / 1,350 / 1,350 pairs.
 
@@ -343,7 +343,7 @@ These are defined in Section III-C of [main.pdf](main.pdf), following [29]. All 
 No earlier work uses this exact setup, so the U-Net is compared with two baselines that do not learn:
 
 - **Persistence:** the tumor at $t + \Delta t$ is the same as at $t$.
-- **Isotropic growth:** every voxel within Euclidean distance $r$ of the current tumor is predicted to be tumor. The radius $r \in \{0, 0.5, \dots, 20\}$ voxels is fitted on the **training** runs, separately for each (A, Δt), to maximize mean Dice. This baseline therefore knows the average growth for each aggressiveness level and horizon, but not the direction of growth.
+- **Isotropic growth:** every voxel within Euclidean distance $r$ of the current tumor is predicted to be tumor. The radius $r \in \lbrace 0, 0.5, \dots, 20 \rbrace$ voxels is fitted on the **training** runs, separately for each (A, Δt), to maximize mean Dice. This baseline therefore knows the average growth for each aggressiveness level and horizon, but not the direction of growth.
 
 Both baselines output binary maps. Their Brier score is therefore the fraction of misclassified voxels.
 
